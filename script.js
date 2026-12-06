@@ -2098,6 +2098,15 @@ HERO_SLIDES.sort((a, b) => HERO_ORDER.indexOf(a.key) - HERO_ORDER.indexOf(b.key)
         }
     }
 
+    let swipeX = null;
+    hero.addEventListener('pointerdown', e => { swipeX = e.target.closest && e.target.closest('.search-panel') ? null : e.clientX; });
+    hero.addEventListener('pointerup', e => {
+        if (swipeX === null) return;
+        const dx = e.clientX - swipeX;
+        swipeX = null;
+        if (Math.abs(dx) > 60) { go((index + (dx < 0 ? 1 : -1) + HERO_SLIDES.length) % HERO_SLIDES.length); play(); }
+    });
+
     $('heroCta').addEventListener('click', () => {
         chooseDestination(HERO_SLIDES[index].dest);
         $('stays').scrollIntoView({ behavior: 'smooth' });
@@ -2139,7 +2148,7 @@ FESTIVALS.forEach(f => {
 
 const applyTheme = theme => {
     document.documentElement.dataset.theme = theme;
-    $('themeBtn').textContent = theme === 'dark' ? '☀' : '☾';
+    $('themeBtn').textContent = theme === 'dark' ? '☀ Light mode' : '☾ Dark mode';
 };
 applyTheme(store.get('theme', 'light'));
 $('themeBtn').addEventListener('click', () => {
@@ -2791,3 +2800,16 @@ $('swipeBtn').addEventListener('click', openSwipe);
 $('surpriseBtn').addEventListener('click', () => openSurprise());
 $('giftLink').addEventListener('click', e => { e.preventDefault(); openGift(); });
 $('groupLink').addEventListener('click', e => { e.preventDefault(); openGroup(); });
+
+// Settings popover (language, currency, dark mode, easy mode)
+$('settingsBtn').addEventListener('click', event => {
+    event.stopPropagation();
+    const pop = $('settingsPop');
+    pop.hidden = !pop.hidden;
+    $('settingsBtn').setAttribute('aria-expanded', String(!pop.hidden));
+});
+document.addEventListener('click', event => {
+    const pop = $('settingsPop');
+    if (!pop.hidden && !pop.contains(event.target)) pop.hidden = true;
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') $('settingsPop').hidden = true; });

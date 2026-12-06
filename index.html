@@ -18,7 +18,19 @@
     <nav class="main-nav" aria-label="Main navigation">
       <a class="active" href="#home">Discover</a><a href="#stays">Explore stays</a><a href="#smartmatch">SmartMatch</a><a href="#why">Why Veyora</a><a href="#trips" id="tripsLink">My trips</a><a href="#prefs" id="prefsLink">Preferences</a>
     </nav>
-    <div class="header-actions"><button class="text-button" id="easyBtn" type="button" aria-label="Easy mode: bigger text and fewer options">A+</button><select id="currencySelect" aria-label="Currency"><option>INR</option><option>USD</option><option>EUR</option></select><select id="langSelect" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select><button class="text-button" id="savedLink" type="button">♥ Saved <b id="savedCount"></b></button><button class="text-button" id="themeBtn" type="button" aria-label="Switch between light and dark mode">☾</button><button class="text-button" id="signInBtn">Sign in</button><button class="button button-dark button-small" id="getStartedBtn">Get started <span>↗</span></button><button class="mobile-menu" id="mobileMenuBtn" aria-label="Open menu">☰</button></div>
+    <div class="header-actions">
+      <button class="text-button" id="savedLink" type="button"><span class="heart">♥</span><span class="saved-text">Saved</span> <b id="savedCount"></b></button>
+      <div class="settings">
+        <button class="text-button" id="settingsBtn" type="button" aria-label="Settings: language, currency, dark mode, easy mode" aria-expanded="false" aria-controls="settingsPop">⚙</button>
+        <div class="settings-pop" id="settingsPop" hidden>
+          <label>Language<select id="langSelect" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
+          <label>Currency<select id="currencySelect" aria-label="Currency"><option>INR</option><option>USD</option><option>EUR</option></select></label>
+          <button class="pop-btn" id="themeBtn" type="button">☾ Dark mode</button>
+          <button class="pop-btn" id="easyBtn" type="button" aria-label="Easy mode: bigger text and fewer options">A+ Easy mode</button>
+        </div>
+      </div>
+      <button class="text-button" id="signInBtn">Sign in</button><button class="button button-dark button-small" id="getStartedBtn">Get started <span>↗</span></button><button class="mobile-menu" id="mobileMenuBtn" aria-label="Open menu">☰</button>
+    </div>
   </header>
 
   <main>
