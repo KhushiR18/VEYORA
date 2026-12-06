@@ -22,6 +22,7 @@ Frontend: plain HTML, CSS and JavaScript. No build step.
 - Map with a pin per hotel (approximate locations), share a trip on WhatsApp, English / Hindi / Kannada
 - Photo manager (footer): put the real photo of each hotel in, saved on the device
 - Cancel a stay with a clear refund (free, late fee or no refund), reason and status; stay information and a Help & policies page
+- Swipe to discover, Surprise me, gift vouchers, group and wedding blocks, yatra mode, easy mode for seniors, add to calendar, meal pre-orders, currency switcher, emergency card, kids and pet filters
 - Light and dark mode
 
 Everything is demo data: rates, ratings, guest scores and availability are samples. No real payment is taken or stored.

@@ -161,3 +161,18 @@ body{font-family:'DM Sans',Manrope,'Noto Sans Devanagari','Noto Sans Kannada','N
 .is-cancelled{opacity:.65}.status-cancelled{color:#b3402a;font-weight:800}
 .cancelled-note{display:block;margin-top:10px;color:#b3402a}
 @media print{.stay-info{display:block!important}}
+.swipe-card{position:relative;border-radius:16px;overflow:hidden;touch-action:pan-y;user-select:none;margin:12px 0}
+.swipe-card img{display:block;width:100%;height:260px;object-fit:cover}
+.swipe-info{position:absolute;left:0;right:0;bottom:0;padding:14px;color:#fff;background:linear-gradient(transparent,#000c)}
+.swipe-info strong{display:block;font-size:15px}.swipe-info span{font-size:11px;opacity:.85}
+.swipe-actions{display:flex;gap:8px;justify-content:space-between;margin:8px 0}
+.voucher{border:2px dashed var(--ink);border-radius:16px;padding:18px;margin:10px 0;text-align:center}
+.voucher-msg{font-style:italic;font-size:14px}
+.yatra-card,.emergency{border:1px solid #f0c98a;background:#fff8ec;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:11px;line-height:1.6}
+.emergency{border-color:#e6a8a0;background:#fff1ef}
+#currencySelect{border:1px solid var(--line);border-radius:8px;padding:7px 4px;font:600 11px Manrope;background:#fff;color:var(--ink)}
+#easyBtn.on{background:var(--accent);border-radius:8px}
+html.easy body{zoom:1.22}
+html.easy button,html.easy select,html.easy input{min-height:44px}
+html.easy :is(.compare-tick,#mapBtn,#swipeBtn,.filter-bar,.festival-strip,.hero-dots,#themeBtn,.announcement,#currencySelect){display:none!important}
+@media(max-width:600px){#currencySelect{display:none}}

@@ -15,11 +15,18 @@ const API = {
         if (this.BASE_URL) return this._call('/bookings', 'POST', booking);
         this._save('trips', [booking, ...this._local('trips', []).filter(t => t.ref !== booking.ref)]); return booking;
     },
-    async cancelBooking(ref) {
-        if (this.BASE_URL) return this._call('/bookings/' + encodeURIComponent(ref), 'DELETE');
-        this._save('trips', this._local('trips', []).filter(t => t.ref !== ref)); return { ref };
+    // details: { status, refund, cancelFee, cancelReason, cancelledOn }. The booking stays on record as Cancelled.
+    async cancelBooking(ref, details = {}) {
+        if (this.BASE_URL) return this._call('/bookings/' + encodeURIComponent(ref) + '/cancel', 'POST', details);
+        this._save('trips', this._local('trips', []).map(t => t.ref === ref ? { ...t, status: 'Cancelled', ...details } : t));
+        return { ref, ...details };
     },
     // null means "use the built-in data in the page". Shapes: see hotels.json and README.md.
+    async updateBooking(ref, patch) {
+        if (this.BASE_URL) return this._call('/bookings/' + encodeURIComponent(ref), 'PATCH', patch);
+        this._save('trips', this._local('trips', []).map(t => t.ref === ref ? { ...t, ...patch } : t));
+        return { ref, ...patch };
+    },
     async getHotels() { return this.BASE_URL ? this._call('/hotels') : null; },
     async saveHotel(hotel) { return this.BASE_URL ? this._call('/hotels', 'POST', hotel) : hotel; },
     async getCityGuide(slug) { return this.BASE_URL ? this._call('/cities/' + encodeURIComponent(slug) + '/guide') : null; },

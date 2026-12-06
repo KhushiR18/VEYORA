@@ -999,6 +999,7 @@ function showHotelDetails(hotel) {
 
         ${scoresHtml(hotel)}
         <button class="outline-button guide-btn" data-guide="${esc(hotel.region)}" type="button">City guide &amp; tour: ${esc(hotel.region)}</button>
+        ${yatraHtml(hotel)}
 
         <div class="demo-alert">
             Photos are representative imagery and may not show this exact hotel.
@@ -1020,7 +1021,8 @@ const EXTRAS = [
     { id: 'latecheckout', label: 'Late checkout', price: 1200, once: true },
     { id: 'celebration', label: 'Celebration setup (flowers, cake)', price: 2000, once: true },
     { id: 'extrabed', label: 'Extra bed', price: 1500, once: false },
-    { id: 'quiet', label: 'Quiet room, away from lifts', price: 0, once: true }
+    { id: 'quiet', label: 'Quiet room, away from lifts', price: 0, once: true },
+    { id: 'early', label: 'Early check-in (yatra or early arrival)', price: 0, once: true }
 ];
 
 const inr = value => '₹' + Number(value).toLocaleString('en-IN');
@@ -1076,6 +1078,7 @@ function showBooking(hotel) {
             <div class="grand"><span>Total</span><strong id="bookTotal"></strong></div>
         </div>
         <p class="price-note">Illustrative tax: 0% for rooms up to ₹1,000 a night, 5% up to ₹7,500, 18% above that. Extras are taxed at 18%.</p>
+        <p class="price-note">Free cancellation until 48 hours before check-in.</p>
         <div class="demo-alert">No real booking or payment will take place. Your stay is saved on this device only.</div>
         <button class="button button-accent" id="confirmDemoBtn">Continue to payment <span>→</span></button>
     `);
@@ -1248,6 +1251,7 @@ function confirmDemo(hotel, booking) {
         <div class="modal-price-row">
             <div><strong>${inr(booking.total)}</strong><small>Includes GST ${inr(booking.gst || 0)} · no payment collected</small></div>
         </div>
+        <details class="stay-info"><summary>Stay information and cancellation policy</summary>${stayInfoHtml(state.trips[0])}</details>
         <button class="outline-button" id="shareBtn">Share trip</button>
         <button class="outline-button" id="printBtn">Print confirmation</button>
         <button class="button button-dark" id="viewTripsBtn">View my trips <span>↗</span></button>
@@ -1262,20 +1266,23 @@ function confirmDemo(hotel, booking) {
 
 function openTrips() {
     const list = state.trips.map(t => `
-        <div class="trip-card">
+        <div class="trip-card ${t.status === 'Cancelled' ? 'is-cancelled' : ''}">
             <div class="trip-head">
                 <div><h3>${esc(t.hotelName)}</h3><small>⌖ ${esc(t.area)}</small></div>
                 <span class="trip-ref">${esc(t.ref)}</span>
             </div>
-            <small>${dateLabel(t.checkin)} – ${dateLabel(t.checkout)} · ${esc(t.guests)}</small>
+            <small>${dateLabel(t.checkin)} – ${dateLabel(t.checkout)} · ${esc(t.guests)}${tripNote(t)}</small>
             <small>${esc(t.room)} · ${esc(t.bed)} bed · ${esc(t.floor)}${t.food && t.food !== 'No preference' ? ' · ' + esc(t.food) : ''}${t.access ? ' · accessible' : ''}</small>
             ${t.extras.length ? `<small>Extras: ${t.extras.map(x => esc(x)).join(', ')}</small>` : ''}
             ${t.note ? `<small>Your note: ${esc(t.note)}</small>` : ''}
             <div class="modal-price-row">
                 <div><strong>${inr(t.total)}</strong><small>Incl. GST ${inr(t.gst || 0)}</small></div>
-                <span>${esc(t.status)}</span>
+                <span class="${t.status === 'Cancelled' ? 'status-cancelled' : ''}">${esc(t.status)}</span>
             </div>
-            <div class="trip-actions"><button class="outline-button" data-share="${esc(t.ref)}">Share</button><button class="outline-button" data-cancel="${esc(t.ref)}">Cancel stay</button></div>
+            ${t.status === 'Cancelled'
+                ? `<small class="cancelled-note">Cancelled on ${esc(t.cancelledOn || '')} · Refund ${inr(t.refund || 0)}${t.cancelReason ? ' · ' + esc(t.cancelReason) : ''}</small>`
+                : `<details class="stay-info"><summary>Stay information and cancellation policy</summary>${stayInfoHtml(t)}</details>
+            <div class="trip-actions"><button class="outline-button" data-ics="${esc(t.ref)}">Add to calendar</button><button class="outline-button" data-meals="${esc(t.ref)}">Pre-order meals</button><button class="outline-button" data-share="${esc(t.ref)}">Share</button><button class="outline-button" data-cancel="${esc(t.ref)}">Cancel stay</button></div>`}
         </div>`).join('');
 
     openModal(`
@@ -1284,13 +1291,10 @@ function openTrips() {
         ${list || '<p class="modal-lead">No stays yet. Pick a hotel and make it yours.</p>'}
     `);
 
+    modalBody.querySelectorAll('[data-ics]').forEach(b => b.addEventListener('click', () => downloadIcs(state.trips.find(t => t.ref === b.dataset.ics))));
+    modalBody.querySelectorAll('[data-meals]').forEach(b => b.addEventListener('click', () => openMeals(b.dataset.meals)));
     modalBody.querySelectorAll('[data-share]').forEach(button => button.addEventListener('click', () => shareTrip(state.trips.find(t => t.ref === button.dataset.share))));
-    modalBody.querySelectorAll('[data-cancel]').forEach(button => button.addEventListener('click', () => {
-        state.trips = state.trips.filter(t => t.ref !== button.dataset.cancel);
-        API.cancelBooking(button.dataset.cancel);
-        openTrips();
-        toast('Stay cancelled.');
-    }));
+    modalBody.querySelectorAll('[data-cancel]').forEach(button => button.addEventListener('click', () => openCancel(button.dataset.cancel)));
 }
 
 function openModal(html) {
@@ -1354,6 +1358,7 @@ function runSmartMatch() {
         }
 
         score += hotel.rating / 5 * 15;
+        score += Math.max(-8, Math.min(8, learnScore(hotel) - hotel.rating));   // what the guest swiped on
 
         const reasons = [];
         if (hotel.price <= budget) reasons.push('within budget');
@@ -1648,6 +1653,10 @@ function photoFallback(img, id) {
 store.get('ownerHotels', []).forEach(saved => hotels.push(saved));
 
 hotels.forEach(hotel => {
+    const flags = [].concat(hotel.amenities);
+    if ([].concat(hotel.purpose).includes('Family')) flags.push('kids');
+    if ([...hotel.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 3 === 0) flags.push('pets');   // sample flags for the demo
+    hotel.amenities = flags;
     hotel.stockImage = hotel.image;
     hotel.fallbackImage = placeholderImage(hotel);
     hotel.image = photoOverrides[hotel.id] || 'images/' + hotel.id + '.jpg';
@@ -2498,3 +2507,287 @@ function openPhotos() {
     }));
 }
 $('photoLink').addEventListener('click', event => { event.preventDefault(); openPhotos(); });
+
+// ---------- Cancellation, stay instructions and help ----------
+const policyHtml = () => `<ul class="policy-list">
+    <li><b>More than 48 hours before check-in (2:00 PM):</b> full refund.</li>
+    <li><b>24 to 48 hours before:</b> the first night is charged, the rest is refunded.</li>
+    <li><b>Less than 24 hours, or after check-in:</b> no refund.</li>
+    <li>Refunds go back to the original payment method in 5 to 7 working days. This is a demo, so no money moves.</li></ul>`;
+
+const stayInfoHtml = t => `<ul class="policy-list">
+    <li><b>Check-in</b> from 2:00 PM and <b>check-out</b> by 11:00 AM. Ask the hotel about early or late times.</li>
+    <li>Carry a valid photo ID for every adult guest (Aadhaar, passport, driving licence or voter ID). Foreign guests need their passport and visa.</li>
+    <li>Show your booking reference <b>${esc(t.ref)}</b> at the front desk.</li>
+    <li>Extras and room choices (bed, floor, food) are requests that the hotel confirms on arrival.</li>
+    <li>${t.payment === 'Pay at hotel' ? 'Pay at the hotel when you arrive.' : 'Your demo payment (' + esc(t.payment || 'n/a') + ') is recorded.'}</li>
+    <li>Foreign guests: bring your passport and visa. The hotel records them as the law requires.</li>
+    <li>To change dates, cancel under the policy below and book again.</li></ul>${policyHtml()}${emergencyHtml(t)}`;
+
+function cancelTerms(trip) {
+    const start = new Date(trip.checkin);
+    start.setHours(14, 0, 0, 0);
+    const hours = (start - new Date()) / 36e5;
+    const nights = Math.max(1, Math.round((new Date(trip.checkout) - new Date(trip.checkin)) / 864e5));
+    const firstNight = Math.min(trip.total, Math.round(trip.total / nights));
+    if (trip.payment === 'Pay at hotel') return { label: 'Nothing was charged online', refund: 0, fee: 0 };
+    if (hours > 48) return { label: 'Free cancellation', refund: trip.total, fee: 0 };
+    if (hours > 24) return { label: 'Late cancellation: first night charged', refund: trip.total - firstNight, fee: firstNight };
+    return { label: 'No refund: too close to check-in', refund: 0, fee: trip.total };
+}
+
+function openCancel(ref) {
+    const trip = state.trips.find(t => t.ref === ref);
+    if (!trip) return;
+    const terms = cancelTerms(trip);
+    openModal(`<div class="modal-kicker">CANCEL STAY</div><h2 id="modalTitle">Cancel ${esc(trip.hotelName)}?</h2>
+        <div class="policy-box ${terms.fee ? 'warn' : 'ok'}"><strong>${terms.label}</strong>
+            <div class="price-table">
+                <div><span>You paid (incl. GST)</span><b>${inr(trip.total)}</b></div>
+                <div><span>Cancellation fee</span><b>${inr(terms.fee)}</b></div>
+                <div class="grand"><span>Refund</span><strong>${inr(terms.refund)}</strong></div>
+            </div></div>
+        ${policyHtml()}
+        <label class="form-field"><span>Why are you cancelling?</span><select id="cancelReason">${['Change of plans', 'Found a better price', 'Dates changed', 'Emergency', 'Other'].map(r => `<option>${r}</option>`).join('')}</select></label>
+        <button class="button button-dark" id="cancelYes">Yes, cancel my stay</button>
+        <button class="modal-link" id="cancelNo">Keep my stay</button>`);
+    $('cancelNo').addEventListener('click', openTrips);
+    $('cancelYes').addEventListener('click', () => {
+        const details = { status: 'Cancelled', refund: terms.refund, cancelFee: terms.fee, cancelReason: $('cancelReason').value, cancelledOn: new Date().toISOString().slice(0, 10) };
+        Object.assign(trip, details);
+        API.cancelBooking(ref, details);
+        openModal(`<div class="success-mark">✓</div><div class="modal-kicker">STAY CANCELLED</div><h2 id="modalTitle">Your stay is cancelled.</h2>
+            <p class="modal-lead">${esc(trip.hotelName)} · ${esc(ref)}. ${terms.refund ? 'Refund of ' + inr(terms.refund) + ' goes to your original payment method in 5 to 7 working days (demo).' : 'No refund is due.'}</p>
+            <button class="button button-dark" id="backTrips">View my trips <span>↗</span></button>`);
+        $('backTrips').addEventListener('click', openTrips);
+    });
+}
+
+function openHelp() {
+    openModal(`<div class="modal-kicker">HELP</div><h2 id="modalTitle">Help and policies</h2>
+        <div class="guide-sec"><strong>How booking works</strong><ol class="guide-list">
+            <li>Search a city, dates and guests, or take the quiz.</li><li>Compare stays and open one to see details and guest scores.</li>
+            <li>Choose it, pick your bed, floor, food and extras.</li><li>Check the price with GST and pay (demo).</li>
+            <li>Find the stay in My trips, share it, or cancel it.</li></ol></div>
+        <div class="guide-sec"><strong>Cancellation policy</strong>${policyHtml()}</div>
+        <div class="guide-sec"><strong>At the hotel</strong><ul class="policy-list"><li>Check-in from 2:00 PM, check-out by 11:00 AM.</li><li>Photo ID is needed for every adult guest.</li></ul></div>
+        <div class="guide-sec"><strong>Your data</strong><p>In this demo, your trips, saved stays and preferences stay in this browser. Card details are never stored.</p></div>
+        <div class="guide-sec"><strong>Prices and availability</strong><p>All rates, ratings and availability in this demo are samples.</p></div>`);
+}
+$('helpLink').addEventListener('click', event => { event.preventDefault(); openHelp(); });
+
+// ---------- WEEK 4: swipe, surprise, gift, group, easy mode, calendar, meals, currency, safety ----------
+state.learn = store.get('learn', {});
+state.currency = 'INR';
+const traits = h => [...[].concat(h.amenities), ...[].concat(h.mood), ...[].concat(h.roomTypes), h.region];
+const learnScore = h => traits(h).reduce((sum, t) => sum + (state.learn[t] || 0), 0) + h.rating;
+const hotelOptions = () => hotels.map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+const giftValue = (h, nights) => { const base = h.price * nights; return base + Math.round(base * gstRate(h.price)); };
+
+function openSwipe() {
+    const pool = state.activeHotels && state.activeHotels.length ? state.activeHotels : hotels;
+    const queue = pool.filter(h => !state.saved.has(h.id));
+    const draw = () => {
+        queue.sort((a, b) => learnScore(b) - learnScore(a));
+        const h = queue[0];
+        openModal(`<div class="modal-kicker">SWIPE TO DISCOVER</div><h2 id="modalTitle">${h ? 'Do you like it?' : 'That’s all for now'}</h2>${h ? `
+            <div class="swipe-card" id="swipeCard"><img src="${esc(h.image)}" alt="" onerror="photoFallback(this,'${esc(h.id)}')">
+            <div class="swipe-info"><strong>${esc(h.name)}</strong><span>${esc(h.area)} · ${inr(h.price)} / night · ★ ${h.rating}</span></div></div>
+            <div class="swipe-actions"><button class="outline-button" id="swSkip">✕ Skip</button><button class="outline-button" id="swInfo">Details</button><button class="button button-accent" id="swLike">♥ Save</button></div>
+            <p class="price-note">Swipe the card or use the buttons. Every choice teaches SmartMatch what you like.</p>` : '<p class="modal-lead">Your saved stays are under ♥ Saved.</p>'}`);
+        if (!h) return;
+        const act = like => {
+            traits(h).forEach(t => { state.learn[t] = (state.learn[t] || 0) + (like ? 1 : -0.5); });
+            store.set('learn', state.learn);
+            if (like) { state.saved.add(h.id); store.set('saved', [...state.saved]); updateSavedCount(); }
+            queue.shift();
+            draw();
+        };
+        $('swLike').addEventListener('click', () => act(true));
+        $('swSkip').addEventListener('click', () => act(false));
+        $('swInfo').addEventListener('click', () => showHotelDetails(h));
+        let x0 = null;
+        $('swipeCard').addEventListener('pointerdown', e => { x0 = e.clientX; });
+        $('swipeCard').addEventListener('pointerup', e => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 70) act(dx > 0); });
+    };
+    draw();
+}
+
+function openSurprise(skip = []) {
+    const sp = store.get('smartPrefs', null);
+    const pool = hotels.filter(h => h.price <= (sp ? sp.budget : 40000) && !skip.includes(h.id) && !soldOut(h));
+    if (!pool.length) { toast('Nothing left in that budget. Raise it in SmartMatch.'); return; }
+    const pick = pool.map(h => ({ h, s: learnScore(h) + Math.random() * 3 })).sort((a, b) => b.s - a.s)[0].h;
+    openModal(`<div class="modal-kicker">SURPRISE ME</div><h2 id="modalTitle">How about ${esc(pick.region)}?</h2>
+        <div class="swipe-card"><img src="${esc(pick.image)}" alt="" onerror="photoFallback(this,'${esc(pick.id)}')"><div class="swipe-info"><strong>${esc(pick.name)}</strong><span>${esc(pick.area)} · ${inr(pick.price)} / night</span></div></div>
+        <p class="modal-lead">Why: ${[].concat(pick.mood).slice(0, 2).join(' and ').toLowerCase()} feel, rated ${pick.rating}, inside your budget${sp ? '' : ' (no budget set, so any)'}.</p>
+        <button class="button button-accent" id="sxBook">Book it for next weekend</button>
+        <button class="outline-button" id="sxMore">Another surprise</button><button class="modal-link" id="sxInfo">Details</button>`);
+    $('sxMore').addEventListener('click', () => openSurprise([...skip, pick.id]));
+    $('sxInfo').addEventListener('click', () => showHotelDetails(pick));
+    $('sxBook').addEventListener('click', () => {
+        const fri = new Date();
+        fri.setDate(fri.getDate() + ((5 - fri.getDay() + 7) % 7 || 7));
+        const sun = new Date(fri);
+        sun.setDate(fri.getDate() + 2);
+        $('checkinInput').value = fri.toISOString().slice(0, 10);
+        $('checkoutInput').value = sun.toISOString().slice(0, 10);
+        ['checkinInput', 'checkoutInput'].forEach(id => $(id).dispatchEvent && $(id).dispatchEvent(new Event('change')));
+        showBooking(pick);
+    });
+}
+
+function openGift() {
+    const u = state.user || {};
+    openModal(`<div class="modal-kicker">GIFT A STAY</div><h2 id="modalTitle">Give someone a getaway</h2>
+        <div class="custom-grid"><label class="form-field"><span>Hotel</span><select id="gfHotel">${hotelOptions()}</select></label>
+        <label class="form-field"><span>Nights</span><select id="gfNights"><option>1</option><option>2</option><option>3</option></select></label>
+        <label class="form-field"><span>For</span><input id="gfTo" placeholder="Their name"></label>
+        <label class="form-field"><span>From</span><input id="gfFrom" value="${esc(u.name || '')}" placeholder="Your name"></label></div>
+        <label class="form-field"><span>Message</span><textarea id="gfMsg" placeholder="Happy anniversary, Amma and Appa!"></textarea></label>
+        <p class="price-note" id="gfValue"></p><button class="button button-dark" id="gfGo">Create voucher</button>`);
+    const value = () => { const h = (hotels.find(x => x.id === $('gfHotel').value) || hotels[0]); const v = giftValue(h, (Number($('gfNights').value) || 1)); $('gfValue').textContent = 'Voucher value (incl. GST): ' + inr(v); return v; };
+    value();
+    ['gfHotel', 'gfNights'].forEach(id => $(id).addEventListener('change', value));
+    $('gfGo').addEventListener('click', () => {
+        if (!$('gfTo').value.trim()) { toast('Add the name of the person you are gifting.'); return; }
+        const h = (hotels.find(x => x.id === $('gfHotel').value) || hotels[0]);
+        const gift = { code: 'GIFT-' + Math.random().toString(36).slice(2, 8).toUpperCase(), hotel: h.name, area: h.area, nights: (Number($('gfNights').value) || 1), to: $('gfTo').value.trim(), from: $('gfFrom').value.trim(), msg: $('gfMsg').value.trim(), value: value() };
+        store.set('gifts', [gift, ...store.get('gifts', [])]);
+        openModal(`<div class="voucher"><div class="modal-kicker">VEYORA GIFT VOUCHER</div><h2 id="modalTitle">A stay for ${esc(gift.to)}</h2>
+            <p class="modal-lead">${gift.nights} night${gift.nights > 1 ? 's' : ''} at <b>${esc(gift.hotel)}</b>, ${esc(gift.area)}</p>
+            ${gift.msg ? `<p class="voucher-msg">“${esc(gift.msg)}”</p>` : ''}<p>From ${esc(gift.from || 'a friend')} · worth ${inr(gift.value)}</p>
+            <div class="booking-reference">${gift.code}</div><p class="price-note">Demo voucher, valid for 12 months. Not redeemable for real.</p></div>
+            <button class="outline-button" id="gfPrint">Print voucher</button>`);
+        $('gfPrint').addEventListener('click', () => window.print());
+    });
+}
+
+function openGroup() {
+    openModal(`<div class="modal-kicker">GROUP AND WEDDING</div><h2 id="modalTitle">Book a block of rooms</h2>
+        <div class="custom-grid"><label class="form-field"><span>Event name</span><input id="grEvent" placeholder="Priya &amp; Arjun’s wedding"></label>
+        <label class="form-field"><span>Hotel</span><select id="grHotel">${hotelOptions()}</select></label>
+        <label class="form-field"><span>Rooms (10 or more)</span><input id="grRooms" type="number" min="10" value="10"></label>
+        <label class="form-field"><span>Nights</span><input id="grNights" type="number" min="1" value="2"></label></div>
+        <div class="price-table" id="grSummary"></div><p class="price-note">Demo discount: 10% for 10 or more rooms, 15% for 25 or more. Guests claim a room with the code you share.</p>
+        <button class="button button-dark" id="grGo">Reserve the block</button>`);
+    const calc = () => {
+        const h = (hotels.find(x => x.id === $('grHotel').value) || hotels[0]);
+        const rooms = Math.max(10, Number($('grRooms').value) || 10), nights = Math.max(1, Number($('grNights').value) || 1);
+        const base = h.price * rooms * nights, disc = rooms >= 25 ? 0.15 : 0.1, after = Math.round(base * (1 - disc));
+        const gst = Math.round(after * gstRate(h.price * (1 - disc)));
+        $('grSummary').innerHTML = `<div><span>${rooms} rooms × ${nights} nights</span><b>${inr(base)}</b></div><div><span>Group discount ${disc * 100}%</span><b>− ${inr(base - after)}</b></div><div><span>GST</span><b>${inr(gst)}</b></div><div class="grand"><span>Total</span><strong>${inr(after + gst)}</strong></div>`;
+        return { h, rooms, nights, gst, total: after + gst };
+    };
+    calc();
+    ['grHotel', 'grRooms', 'grNights'].forEach(id => $(id).addEventListener('input', calc));
+    $('grGo').addEventListener('click', () => {
+        const g = calc();
+        const code = Math.random().toString(36).slice(2, 7).toUpperCase();
+        const trip = { ref: 'VG-' + code, hotelName: g.h.name, area: g.h.area, checkin: $('checkinInput').value, checkout: $('checkoutInput').value, guests: g.rooms + ' rooms · group', status: 'Confirmed', room: 'Group block', bed: 'Mixed', floor: 'No preference', food: 'No preference', access: false, extras: [], note: $('grEvent').value.trim() || 'Group booking', total: g.total, gst: g.gst, payment: 'Pay at hotel', name: (state.user || {}).name || 'Organiser' };
+        state.trips.unshift(trip);
+        API.createBooking(trip);
+        const text = `Join us at ${trip.hotelName}, ${trip.area}. Use group code ${code} to claim your room (Veyora demo).`;
+        openModal(`<div class="success-mark">✓</div><div class="modal-kicker">BLOCK RESERVED (DEMO)</div><h2 id="modalTitle">${esc(trip.note)}</h2>
+            <p class="modal-lead">${g.rooms} rooms at ${esc(trip.hotelName)}. Total ${inr(g.total)}, pay at the hotel.</p><div class="booking-reference">${code}</div>
+            <button class="button button-dark" id="grShare">Share the invite</button>`);
+        $('grShare').addEventListener('click', () => {
+            if (navigator.share) navigator.share({ text }).catch(() => {});
+            else { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {}); }
+        });
+    });
+}
+
+const YATRA_CITIES = ['Varanasi'];
+const yatraHtml = h => YATRA_CITIES.includes(h.region) ? '<div class="yatra-card"><strong>Yatra mode</strong><p>Visiting for the temples and ghats? In the booking form you can ask for <b>early check-in</b>, a <b>quiet room</b> and <b>Jain or vegetarian meals</b>. Ask the hotel for current temple and aarti timings.</p></div>' : '';
+
+const applyEasy = on => { document.documentElement.classList.toggle('easy', on); $('easyBtn').classList.toggle('on', on); };
+applyEasy(store.get('easy', false));
+$('easyBtn').addEventListener('click', () => {
+    const on = !document.documentElement.classList.contains('easy');
+    applyEasy(on);
+    store.set('easy', on);
+    toast(on ? 'Easy mode on: bigger text, fewer options.' : 'Easy mode off.');
+});
+
+function tripNote(t) {
+    let s = '';
+    if (t.status !== 'Cancelled') {
+        const days = Math.ceil((new Date(t.checkin) - new Date()) / 864e5);
+        s += days > 0 ? ` · Starts in ${days} day${days === 1 ? '' : 's'}` : days === 0 ? ' · Starts today' : '';
+    }
+    return s + (t.meals ? ' · Meals: ' + esc(t.meals) : '');
+}
+
+function downloadIcs(t) {
+    if (!t || typeof Blob === 'undefined') return;
+    const day = x => { try { return new Date(x).toISOString().slice(0, 10).replace(/-/g, ''); } catch { return ''; } };
+    const esc2 = x => String(x || '').replace(/[,;]/g, m => '\\' + m);
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Veyora//Stay//EN', 'BEGIN:VEVENT', 'UID:' + t.ref + '@veyora.demo',
+        'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'DTSTART;VALUE=DATE:' + day(t.checkin), 'DTEND;VALUE=DATE:' + day(t.checkout),
+        'SUMMARY:' + esc2('Stay at ' + t.hotelName), 'LOCATION:' + esc2(t.area), 'DESCRIPTION:' + esc2('Veyora booking ' + t.ref + '. Check-in from 2 PM.'), 'END:VEVENT', 'END:VCALENDAR'];
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+    link.download = t.ref + '.ics';
+    link.click();
+    toast('Calendar file downloaded.');
+}
+
+function openMeals(ref) {
+    const t = state.trips.find(x => x.ref === ref);
+    openModal(`<div class="modal-kicker">PRE-ORDER MEALS</div><h2 id="modalTitle">Meals at ${esc(t.hotelName)}</h2>
+        <div class="opt-list">${['Breakfast', 'Lunch', 'Dinner'].map(m => `<label class="opt-row"><input type="checkbox" data-meal="${m}" ${m === 'Breakfast' ? 'checked' : ''}> ${m}, every day</label>`).join('')}</div>
+        <label class="form-field"><span>Menu</span><select id="mealMenu">${FOODS.map(f => `<option ${f === (t.food || state.stayPrefs.food) ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+        <p class="price-note">A request, confirmed by the hotel. You pay at the hotel.</p><button class="button button-dark" id="mealGo">Save meal request</button>`);
+    $('mealGo').addEventListener('click', () => {
+        const slots = [...modalBody.querySelectorAll('[data-meal]:checked')].map(b => b.dataset.meal);
+        t.meals = slots.length ? `${slots.join(', ')} (${$('mealMenu').value})` : '';
+        API.updateBooking(ref, { meals: t.meals });
+        openTrips();
+        toast('Meal request saved.');
+    });
+}
+
+const emergencyHtml = t => `<div class="emergency"><strong>Emergency card</strong><ul class="policy-list">
+    <li><b>112</b> any emergency · <b>108</b> ambulance · <b>100</b> police · <b>101</b> fire</li><li><b>1091</b> women helpline · <b>1363</b> tourist helpline (numbers can vary by state, check locally)</li>
+    <li><a href="https://www.google.com/maps/search/hospital+near+${encodeURIComponent(t.area || '')}" target="_blank" rel="noopener">Find the nearest hospital on the map</a></li>
+    <li>Your stay: ${esc(t.hotelName)}, ${esc(t.area || '')} · booking <b>${esc(t.ref)}</b></li></ul></div>`;
+
+const RATES = { INR: 1, USD: 0.0115, EUR: 0.0098 };
+const SYMBOL = { INR: '₹', USD: '$', EUR: '€' };
+const curDone = [];
+function curNode(node) {
+    if (state.currency === 'INR' || !node.nodeValue || !node.nodeValue.includes('₹')) return;
+    curDone.push([node, node.nodeValue]);
+    node.nodeValue = node.nodeValue.replace(/₹\s?([\d,]+)/g, (m, n) => SYMBOL[state.currency] + Math.round(Number(n.replace(/,/g, '')) * RATES[state.currency]).toLocaleString('en-US'));
+}
+function curTree(root) {
+    if (!document.createTreeWalker) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(curNode);
+}
+function setCurrency(code) {
+    curDone.splice(0).forEach(([node, original]) => { node.nodeValue = original; });
+    state.currency = code;
+    store.set('currency', code);
+    $('currencySelect').value = code;
+    if (code !== 'INR') curTree(document.body);
+}
+if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(records => {
+        if (state.currency === 'INR') return;
+        records.forEach(r => r.addedNodes.forEach(n => (n.nodeType === 3 ? curNode(n) : n.nodeType === 1 && curTree(n))));
+    }).observe(document.body, { childList: true, subtree: true });
+}
+$('currencySelect').addEventListener('change', () => {
+    setCurrency($('currencySelect').value);
+    if (state.currency !== 'INR') toast('Shown in ' + state.currency + ' at a sample rate. Payments in this demo are in ₹.');
+});
+setCurrency(store.get('currency', 'INR'));
+
+$('swipeBtn').addEventListener('click', openSwipe);
+$('surpriseBtn').addEventListener('click', () => openSurprise());
+$('giftLink').addEventListener('click', e => { e.preventDefault(); openGift(); });
+$('groupLink').addEventListener('click', e => { e.preventDefault(); openGroup(); });

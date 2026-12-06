@@ -49,3 +49,14 @@
 
 27. My trips: open "Stay information and cancellation policy" on a booking. Press Cancel stay: the refund, fee and policy show. A stay more than 48 hours away says Free cancellation. Confirm: the trip stays in the list as Cancelled with its refund.
 28. Footer "Help & policies" opens how booking works, the cancellation policy and check-in basics. The confirmation page has the same stay information.
+
+## New checks (week 4)
+29. Results "Swipe": drag a card or use the buttons; saved ones appear under Saved, and SmartMatch results shift towards what you saved.
+30. "Surprise me" (SmartMatch section): a stay appears with a reason; Another surprise; Book it sets next Friday to Sunday.
+31. Footer "Gift a stay": make a voucher and print it. "Group & wedding": 10+ rooms, discount, invite link, and the block shows in My trips.
+32. Open a Varanasi hotel: the Yatra card shows. In booking, Early check-in is a free extra.
+33. "A+" in the header: bigger text and fewer options. Press again to go back.
+34. My trips: Add to calendar downloads an .ics file you can open in Google Calendar; the countdown says "Starts in N days"; Pre-order meals saves a request.
+35. Currency box: USD or EUR changes every price on screen (sample rate). Back to INR restores them.
+36. Every booking's stay information has the Emergency card (112, 108, 100, 101, 1091, 1363, nearest hospital link).
+37. Filters: Kids friendly and Pet friendly narrow the list (sample flags).
