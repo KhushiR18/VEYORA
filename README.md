@@ -4,7 +4,7 @@ A hotel reservation web app (college project) built around the guest: preference
 Frontend: plain HTML, CSS and JavaScript. No build step.
 
 ## Run it
-- Easiest: double-click `VEYORA_browser_fix.html` (everything in one file).
+- Easiest: double-click `VEYORA.html` (everything in one file).
 - Or put `index.html`, `style.css`, `api.js`, `script.js` (and the `images` folder) together and open `index.html`.
 - Internet is needed for place photos (Wikimedia Commons), the map (OpenStreetMap) and fonts.
 
