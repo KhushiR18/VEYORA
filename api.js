@@ -2,7 +2,7 @@
 // When the Java backend is ready, set BASE_URL (e.g. 'http://localhost:8080/api') and
 // these same calls will go to it. Agree the JSON shapes with the backend team first.
 const API = {
-    BASE_URL: null,
+    BASE_URL: 'http://localhost:8080/api',
     _local(key, fallback) { try { return JSON.parse(localStorage.getItem('veyora_' + key)) ?? fallback; } catch { return fallback; } },
     _save(key, value) { try { localStorage.setItem('veyora_' + key, JSON.stringify(value)); } catch {} },
     async _call(path, method = 'GET', body) {
